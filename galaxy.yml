@@ -1,0 +1,22 @@
+---
+namespace: siliconjesus
+name: srvsurveyxp
+version: 1.0.0
+readme: README.md
+authors:
+  - siliconjesus
+description: >-
+  Installs SrvSurvey-XP, the cross-platform Elite Dangerous companion, on Linux:
+  its system libraries, the AppImage in a user-writable folder (so its own
+  updater keeps working), and a desktop menu entry.
+license:
+  - GPL-3.0-or-later
+tags: [elitedangerous, gaming, appimage, desktop, linux]
+repository: https://github.com/siliconjesus/SrvSurveyXP-ansible
+issues: https://github.com/siliconjesus/SrvSurveyXP-ansible/issues
+build_ignore:
+  - .gitignore
+  - .ansible-lint
+  - .yamllint
+  - TODO.md
+  - .ansible

@@ -1,0 +1,11 @@
+---
+galaxy_info:
+  author: siliconjesus
+  description: Install SrvSurvey-XP (Elite Dangerous companion) on Linux
+  license: GPL-3.0-or-later
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Fedora
+      versions: [all]
+  galaxy_tags: [elitedangerous, gaming, appimage]
+dependencies: []

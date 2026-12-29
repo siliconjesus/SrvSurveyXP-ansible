@@ -1,0 +1,20 @@
+---
+# srvsurvey_user (required, no default): user who runs SrvSurvey and Elite Dangerous.
+# Their home folder. Empty = looked up from the user account.
+srvsurvey_home: ""
+# Install folder. SrvSurvey's updater replaces the AppImage in place, so this must
+# be writable by srvsurvey_user, and the app must run from it (not /opt).
+srvsurvey_dir: "{{ srvsurvey_home_resolved }}/Applications/SrvSurvey"
+
+# Release installed on first run only. After that SrvSurvey updates itself
+# (SHA-256-checked, with a rollback copy) and this role leaves the file alone.
+# The release page lists each AppImage's sha256 digest.
+srvsurvey_version: 2.1.3.0-rc.77.42
+srvsurvey_appimage_sha256: 124f31b21aa11931beb97d036f7ca778211a05e0a0d8f8dff88c27415dddca6e
+srvsurvey_appimage_url: >-
+  https://github.com/Fenris159/SrvSurvey/releases/download/xp2-v{{ srvsurvey_version }}/SrvSurvey-XP-{{ srvsurvey_version }}-x86_64.AppImage
+
+# Install the distribution libraries from the upstream guide.
+srvsurvey_install_packages: true
+# Add a desktop menu entry for srvsurvey_user.
+srvsurvey_menu_entry: true

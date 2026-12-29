@@ -1,0 +1,78 @@
+---
+- name: Check the platform
+  ansible.builtin.assert:
+    that:
+      - ansible_facts.system == 'Linux'
+      - ansible_facts.architecture == 'x86_64'
+    fail_msg: SrvSurvey-XP's Linux builds are x86_64 only.
+
+- name: Load the package list for this distribution
+  ansible.builtin.include_vars: "{{ ansible_facts.distribution }}.yml"
+  when: srvsurvey_install_packages | bool
+
+- name: Install SrvSurvey's libraries
+  ansible.builtin.package:
+    name: "{{ srvsurvey_packages }}"
+    state: present
+  when: srvsurvey_install_packages | bool
+
+- name: Look up the user
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ srvsurvey_user }}"
+
+- name: Work out the home folder
+  ansible.builtin.set_fact:
+    srvsurvey_home_resolved: "{{ srvsurvey_home if srvsurvey_home | length > 0 else ansible_facts.getent_passwd[srvsurvey_user][4] }}"
+
+- name: SrvSurvey folder (writable by the user for in-app updates)
+  ansible.builtin.file:
+    path: "{{ srvsurvey_dir }}"
+    state: directory
+    owner: "{{ srvsurvey_user }}"
+    group: "{{ ansible_facts.getent_passwd[srvsurvey_user][2] }}"
+    mode: "0755"
+
+- name: Check for an installed SrvSurvey
+  ansible.builtin.stat:
+    path: "{{ srvsurvey_dir }}/SrvSurvey.AppImage"
+  register: srvsurvey_installed
+
+# First install only: get_url re-downloads whenever an existing file doesn't match
+# the checksum, which would undo SrvSurvey's own updates.
+- name: Download the SrvSurvey AppImage (first install only)
+  ansible.builtin.get_url:
+    url: "{{ srvsurvey_appimage_url }}"
+    dest: "{{ srvsurvey_dir }}/SrvSurvey.AppImage"
+    checksum: "sha256:{{ srvsurvey_appimage_sha256 }}"
+    owner: "{{ srvsurvey_user }}"
+    group: "{{ ansible_facts.getent_passwd[srvsurvey_user][2] }}"
+    mode: "0755"
+  when: not srvsurvey_installed.stat.exists
+
+- name: Menu entry
+  when: srvsurvey_menu_entry | bool
+  block:
+    - name: Folder for menu entries
+      ansible.builtin.file:
+        path: "{{ srvsurvey_home_resolved }}/.local/share/applications"
+        state: directory
+        owner: "{{ srvsurvey_user }}"
+        group: "{{ ansible_facts.getent_passwd[srvsurvey_user][2] }}"
+        mode: "0755"
+
+    - name: Menu entry (runs from its own folder, as the upstream guide requires)
+      ansible.builtin.copy:
+        dest: "{{ srvsurvey_home_resolved }}/.local/share/applications/srvsurvey.desktop"
+        content: |
+          [Desktop Entry]
+          Name=SrvSurvey
+          Comment=Elite Dangerous companion and overlays
+          Exec={{ srvsurvey_dir }}/SrvSurvey.AppImage
+          Path={{ srvsurvey_dir }}
+          Type=Application
+          Terminal=false
+          Categories=Game;Utility;
+        owner: "{{ srvsurvey_user }}"
+        group: "{{ ansible_facts.getent_passwd[srvsurvey_user][2] }}"
+        mode: "0644"

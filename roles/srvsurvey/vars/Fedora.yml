@@ -1,0 +1,18 @@
+---
+# From the upstream guide's Fedora section, plus what its other sections need:
+# XWayland (the app uses Avalonia's X11 backend), libsecret for secret-tool
+# (Frontier account linking; a Secret Service keyring such as oo7-daemon or
+# gnome-keyring must also be running), and PipeWire + xdg-desktop-portal for
+# game capture on Wayland.
+srvsurvey_packages:
+  - fuse-libs
+  - libX11
+  - libXext
+  - libICE
+  - libSM
+  - fontconfig
+  - xorg-x11-server-Xwayland
+  - libsecret
+  - pipewire
+  - wireplumber
+  - xdg-desktop-portal

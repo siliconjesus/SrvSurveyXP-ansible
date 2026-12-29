@@ -1,0 +1,7 @@
+---
+# Example: ansible-playbook siliconjesus.srvsurveyxp.install -K -e srvsurvey_user=youruser
+- name: Install SrvSurvey-XP
+  hosts: all
+  become: true
+  roles:
+    - role: siliconjesus.srvsurveyxp.srvsurvey
