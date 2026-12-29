@@ -4,7 +4,8 @@
 srvsurvey_home: ""
 # Install folder. SrvSurvey's updater replaces the AppImage in place, so this must
 # be writable by srvsurvey_user, and the app must run from it (not /opt).
-srvsurvey_dir: "{{ srvsurvey_home_resolved }}/Applications/SrvSurvey"
+# Empty = ~/Applications/SrvSurvey of srvsurvey_user.
+srvsurvey_dir: ""
 
 # Release installed on first run only. After that SrvSurvey updates itself
 # (SHA-256-checked, with a rollback copy) and this role leaves the file alone.

@@ -33,7 +33,7 @@ version.
 collections:
   - name: https://github.com/siliconjesus/SrvSurveyXP-ansible.git
     type: git
-    version: v1.0.0
+    version: v1.0.1
 ```
 
 ```bash

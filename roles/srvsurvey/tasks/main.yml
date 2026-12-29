@@ -21,13 +21,16 @@
     database: passwd
     key: "{{ srvsurvey_user }}"
 
-- name: Work out the home folder
+- name: Work out the home and install folders
   ansible.builtin.set_fact:
-    srvsurvey_home_resolved: "{{ srvsurvey_home if srvsurvey_home | length > 0 else ansible_facts.getent_passwd[srvsurvey_user][4] }}"
+    srvsurvey_home_resolved: "{{ srvsurvey_home_value }}"
+    srvsurvey_dir_resolved: "{{ srvsurvey_dir if srvsurvey_dir | length > 0 else srvsurvey_home_value ~ '/Applications/SrvSurvey' }}"
+  vars:
+    srvsurvey_home_value: "{{ srvsurvey_home if srvsurvey_home | length > 0 else ansible_facts.getent_passwd[srvsurvey_user][4] }}"
 
 - name: SrvSurvey folder (writable by the user for in-app updates)
   ansible.builtin.file:
-    path: "{{ srvsurvey_dir }}"
+    path: "{{ srvsurvey_dir_resolved }}"
     state: directory
     owner: "{{ srvsurvey_user }}"
     group: "{{ ansible_facts.getent_passwd[srvsurvey_user][2] }}"
@@ -35,7 +38,7 @@
 
 - name: Check for an installed SrvSurvey
   ansible.builtin.stat:
-    path: "{{ srvsurvey_dir }}/SrvSurvey.AppImage"
+    path: "{{ srvsurvey_dir_resolved }}/SrvSurvey.AppImage"
   register: srvsurvey_installed
 
 # First install only: get_url re-downloads whenever an existing file doesn't match
@@ -43,7 +46,7 @@
 - name: Download the SrvSurvey AppImage (first install only)
   ansible.builtin.get_url:
     url: "{{ srvsurvey_appimage_url }}"
-    dest: "{{ srvsurvey_dir }}/SrvSurvey.AppImage"
+    dest: "{{ srvsurvey_dir_resolved }}/SrvSurvey.AppImage"
     checksum: "sha256:{{ srvsurvey_appimage_sha256 }}"
     owner: "{{ srvsurvey_user }}"
     group: "{{ ansible_facts.getent_passwd[srvsurvey_user][2] }}"
@@ -68,8 +71,8 @@
           [Desktop Entry]
           Name=SrvSurvey
           Comment=Elite Dangerous companion and overlays
-          Exec={{ srvsurvey_dir }}/SrvSurvey.AppImage
-          Path={{ srvsurvey_dir }}
+          Exec={{ srvsurvey_dir_resolved }}/SrvSurvey.AppImage
+          Path={{ srvsurvey_dir_resolved }}
           Type=Application
           Terminal=false
           Categories=Game;Utility;
