@@ -1,0 +1,63 @@
+---
+# Make a fresh machine (e.g. a cloud image) look like an up-to-date desktop before
+# the role runs: Python for Ansible, a full system update, a desktop user, and the
+# test-only tools verify.yml needs (Xvfb and a font for the headless launch).
+- name: Prepare test machines
+  hosts: all
+  become: true
+  gather_facts: false
+  vars:
+    srvsurvey_test_user: srvtest
+  tasks:
+    - name: Install Python for Ansible if missing (cloud images vary)
+      ansible.builtin.raw: |
+        command -v python3 >/dev/null && exit 0
+        if command -v pacman >/dev/null; then pacman -Syu --noconfirm python
+        elif command -v zypper >/dev/null; then zypper -n in python3
+        elif command -v apt-get >/dev/null; then apt-get update && apt-get -y install python3
+        elif command -v dnf >/dev/null; then dnf -y install python3; fi
+      register: srvsurvey_test_bootstrap
+      changed_when: srvsurvey_test_bootstrap.stdout | length > 0
+
+    - name: Gather facts
+      ansible.builtin.setup:
+
+    - name: Update the whole system (Fedora)
+      ansible.builtin.dnf5:
+        name: "*"
+        state: latest
+      when: ansible_facts.distribution == 'Fedora'
+
+    - name: Update the whole system (Debian, Ubuntu)
+      ansible.builtin.apt:
+        update_cache: true
+        upgrade: dist
+      when: ansible_facts.os_family == 'Debian'
+
+    - name: Update the whole system (Arch)
+      community.general.pacman:
+        update_cache: true
+        upgrade: true
+      when: ansible_facts.os_family == 'Archlinux'
+
+    - name: Update the whole system (openSUSE)
+      ansible.builtin.command: "zypper -n --gpg-auto-import-keys {{ 'dup' if 'Tumbleweed' in ansible_facts.distribution else 'up' }}"
+      when: ansible_facts.os_family == 'Suse'
+      changed_when: true
+
+    - name: Test-only packages (virtual X server and a font)
+      ansible.builtin.package:
+        name: "{{ srvsurvey_test_packages[ansible_facts.os_family] }}"
+        state: present
+      vars:
+        srvsurvey_test_packages:
+          RedHat: [xorg-x11-server-Xvfb, dejavu-sans-fonts, procps-ng]
+          Debian: [xvfb, fonts-dejavu-core, procps]
+          Archlinux: [xorg-server-xvfb, ttf-dejavu, procps-ng]
+          Suse: [xorg-x11-server-Xvfb, dejavu-fonts, procps]
+
+    - name: Desktop user for the test
+      ansible.builtin.user:
+        name: "{{ srvsurvey_test_user }}"
+        shell: /bin/bash
+        create_home: true

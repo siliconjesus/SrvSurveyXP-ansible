@@ -1,0 +1,22 @@
+---
+# Debian and Ubuntu (os_family Debian), from the upstream guide. The FUSE 2 package
+# was renamed libfuse2t64 in the 64-bit time_t transition: Ubuntu 24.04+ and
+# Debian 13+ use the new name, older releases libfuse2.
+srvsurvey_fuse_package: >-
+  {{ 'libfuse2t64'
+     if (ansible_facts.distribution == 'Ubuntu' and ansible_facts.distribution_version is version('24.04', '>='))
+     or (ansible_facts.distribution == 'Debian' and ansible_facts.distribution_major_version | int >= 13)
+     else 'libfuse2' }}
+srvsurvey_packages:
+  - "{{ srvsurvey_fuse_package }}"
+  - libx11-6
+  - libxext6
+  - libice6
+  - libsm6
+  - libfontconfig1
+  - libpipewire-0.3-0
+  - xwayland
+  - libsecret-tools
+  - pipewire
+  - wireplumber
+  - xdg-desktop-portal

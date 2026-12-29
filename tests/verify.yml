@@ -1,0 +1,142 @@
+---
+# Checks run as the desktop user. Every check runs; the last task fails with the
+# list of everything that went wrong, so one run shows all problems on a host.
+- name: Verify the SrvSurvey-XP install
+  hosts: all
+  become: true
+  become_user: srvtest
+  vars:
+    srvsurvey_test_home: /home/srvtest
+    srvsurvey_test_app: /home/srvtest/Applications/SrvSurvey/SrvSurvey.AppImage
+    srvsurvey_test_work: /home/srvtest/verify
+    srvsurvey_test_launch_seconds: 60
+    # Libraries known to be optional (loaded only for features a test VM can't use).
+    srvsurvey_test_ignore_missing: []
+  tasks:
+    - name: AppImage as installed (first install, before the app can update itself)
+      ansible.builtin.stat:
+        path: "{{ srvsurvey_test_app }}"
+        checksum_algorithm: sha256
+      register: srvsurvey_test_appimage
+
+    - name: Menu entry
+      ansible.builtin.slurp:
+        src: "{{ srvsurvey_test_home }}/.local/share/applications/srvsurvey.desktop"
+      register: srvsurvey_test_desktop
+      failed_when: false
+
+    - name: FUSE 2 library (AppImage runtime)
+      ansible.builtin.shell: set -o pipefail; /sbin/ldconfig -p | grep -F 'libfuse.so.2'
+      args:
+        executable: /bin/bash
+      register: srvsurvey_test_fuse
+      changed_when: false
+      failed_when: false
+
+    - name: The fusermount helper (needed to mount the AppImage)
+      ansible.builtin.shell: command -v fusermount || command -v fusermount3
+      register: srvsurvey_test_fusermount
+      changed_when: false
+      failed_when: false
+
+    - name: The secret-tool command (Frontier account linking)
+      ansible.builtin.stat:
+        path: /usr/bin/secret-tool
+      register: srvsurvey_test_secret_tool
+
+    - name: Fresh work folder
+      ansible.builtin.file:
+        path: "{{ srvsurvey_test_work }}"
+        state: "{{ item }}"
+        mode: "0755"
+      loop: [absent, directory]
+
+    - name: Unpack the AppImage (no FUSE needed)
+      ansible.builtin.command: "{{ srvsurvey_test_app }} --appimage-extract"
+      args:
+        chdir: "{{ srvsurvey_test_work }}"
+      register: srvsurvey_test_extract
+      changed_when: true
+      failed_when: false
+
+    - name: Shared libraries the unpacked binaries can't find
+      ansible.builtin.shell: |
+        set -o pipefail
+        find squashfs-root -type f -size +0 | while read -r f; do
+          [ "$(head -c4 "$f" | od -An -c | tr -d ' \n')" = '177ELF' ] || continue
+          ldd "$f" 2>/dev/null | awk -v f="${f#squashfs-root/}" '/not found/ {print $1 " (" f ")"}'
+        done | sort -u
+      args:
+        chdir: "{{ srvsurvey_test_work }}"
+        executable: /bin/bash
+      register: srvsurvey_test_ldd
+      changed_when: false
+      failed_when: false
+
+    - name: Headless launch (virtual X server; still running after the wait = pass)
+      ansible.builtin.shell: |
+        Xvfb :99 -screen 0 1920x1080x24 -nolisten tcp >xvfb.log 2>&1 &
+        xpid=$!
+        sleep 3
+        DISPLAY=:99 timeout --kill-after=5 {{ srvsurvey_test_launch_seconds }} {{ srvsurvey_test_app }} >launch.log 2>&1
+        rc=$?
+        pkill -u "$(id -u)" '^SrvSurvey' 2>/dev/null   # by process name: -f would match this shell
+        kill "$xpid" 2>/dev/null
+        echo "rc=$rc"
+        tail -n 25 launch.log
+      args:
+        chdir: "{{ srvsurvey_test_work }}"
+        executable: /bin/bash
+      register: srvsurvey_test_launch
+      changed_when: false
+      failed_when: false
+
+    - name: Headless launch without FUSE (only if the normal launch failed)
+      ansible.builtin.shell: |
+        Xvfb :98 -screen 0 1920x1080x24 -nolisten tcp >xvfb2.log 2>&1 &
+        xpid=$!
+        sleep 3
+        DISPLAY=:98 timeout --kill-after=5 {{ srvsurvey_test_launch_seconds }} {{ srvsurvey_test_app }} --appimage-extract-and-run >launch2.log 2>&1
+        rc=$?
+        pkill -u "$(id -u)" '^SrvSurvey' 2>/dev/null   # by process name: -f would match this shell
+        kill "$xpid" 2>/dev/null
+        echo "rc=$rc"
+        tail -n 25 launch2.log
+      args:
+        chdir: "{{ srvsurvey_test_work }}"
+        executable: /bin/bash
+      register: srvsurvey_test_launch2
+      changed_when: false
+      failed_when: false
+      when: "'rc=124' not in srvsurvey_test_launch.stdout"
+
+    - name: Results
+      vars:
+        srvsurvey_test_ignore_re: "{{ srvsurvey_test_ignore_missing | join('|') if srvsurvey_test_ignore_missing else '^$' }}"
+        srvsurvey_test_missing: "{{ srvsurvey_test_ldd.stdout_lines | reject('search', srvsurvey_test_ignore_re) | list }}"
+        srvsurvey_test_bad_re: error while loading shared libraries|cannot open shared object|Unhandled exception
+        srvsurvey_test_launch_bad: "{{ srvsurvey_test_launch.stdout is search(srvsurvey_test_bad_re) }}"
+        srvsurvey_test_failures: >-
+          {{ ([] +
+            (['AppImage missing'] if not srvsurvey_test_appimage.stat.exists else []) +
+            (['AppImage not executable']
+               if srvsurvey_test_appimage.stat.exists and not srvsurvey_test_appimage.stat.executable else []) +
+            (['menu entry missing'] if srvsurvey_test_desktop.content is not defined else []) +
+            (['libfuse.so.2 not installed'] if srvsurvey_test_fuse.rc != 0 else []) +
+            (['no fusermount/fusermount3'] if srvsurvey_test_fusermount.rc != 0 else []) +
+            (['secret-tool missing'] if not srvsurvey_test_secret_tool.stat.exists else []) +
+            (['AppImage would not unpack'] if srvsurvey_test_extract.rc != 0 else []) +
+            (['missing libraries: ' ~ (srvsurvey_test_missing | join(', '))]
+               if srvsurvey_test_missing | length > 0 else []) +
+            (['launch did not stay up (' ~ (srvsurvey_test_launch.stdout_lines | first | default('no output')) ~ ')']
+               if 'rc=124' not in srvsurvey_test_launch.stdout or srvsurvey_test_launch_bad else [])
+          ) }}
+      ansible.builtin.assert:
+        that: srvsurvey_test_failures | length == 0
+        success_msg: >-
+          {{ ansible_facts.distribution }} {{ ansible_facts.distribution_version }}: all checks passed
+          (AppImage sha256 {{ srvsurvey_test_appimage.stat.checksum[:12] }}…, launch stayed up {{ srvsurvey_test_launch_seconds }} s)
+        fail_msg: >-
+          {{ ansible_facts.distribution }} {{ ansible_facts.distribution_version }} FAILED: {{ srvsurvey_test_failures | join('; ') }}.
+          Fallback launch without FUSE: {{ (srvsurvey_test_launch2.stdout_lines | default(['not tried'])) | first }}.
+          Launch log tail: {{ srvsurvey_test_launch.stdout_lines[1:] | join(' | ') }}

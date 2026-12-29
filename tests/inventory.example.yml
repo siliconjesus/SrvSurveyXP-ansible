@@ -1,0 +1,8 @@
+---
+# Disposable test machines (prepare.yml updates them and adds a "srvtest" user).
+all:
+  hosts:
+    test-fedora: {ansible_host: 192.0.2.10}
+    test-ubuntu: {ansible_host: 192.0.2.11}
+  vars:
+    ansible_user: admin

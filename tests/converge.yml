@@ -1,0 +1,8 @@
+---
+- name: Install SrvSurvey-XP with the role
+  hosts: all
+  become: true
+  roles:
+    - role: siliconjesus.srvsurveyxp.srvsurvey
+      vars:
+        srvsurvey_user: srvtest

@@ -7,8 +7,22 @@
     fail_msg: SrvSurvey-XP's Linux builds are x86_64 only.
 
 - name: Load the package list for this distribution
-  ansible.builtin.include_vars: "{{ ansible_facts.distribution }}.yml"
+  ansible.builtin.include_vars: "{{ lookup('ansible.builtin.first_found', srvsurvey_vars_files) }}"
+  vars:
+    srvsurvey_vars_files:
+      files:
+        - "{{ ansible_facts.distribution | replace(' ', '_') }}.yml"
+        - "{{ ansible_facts.os_family }}.yml"
+      paths: ["{{ role_path }}/vars"]
   when: srvsurvey_install_packages | bool
+
+- name: Refresh the apt package index (fresh installs may have none)
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+  when:
+    - srvsurvey_install_packages | bool
+    - ansible_facts.os_family == 'Debian'
 
 - name: Install SrvSurvey's libraries
   ansible.builtin.package:
@@ -41,17 +55,66 @@
     path: "{{ srvsurvey_dir_resolved }}/SrvSurvey.AppImage"
   register: srvsurvey_installed
 
-# First install only: get_url re-downloads whenever an existing file doesn't match
-# the checksum, which would undo SrvSurvey's own updates.
-- name: Download the SrvSurvey AppImage (first install only)
-  ansible.builtin.get_url:
-    url: "{{ srvsurvey_appimage_url }}"
-    dest: "{{ srvsurvey_dir_resolved }}/SrvSurvey.AppImage"
-    checksum: "sha256:{{ srvsurvey_appimage_sha256 }}"
-    owner: "{{ srvsurvey_user }}"
-    group: "{{ ansible_facts.getent_passwd[srvsurvey_user][2] }}"
-    mode: "0755"
+# First install only: nothing below runs once the AppImage exists, so reruns make
+# no network calls and never undo SrvSurvey's own updates (get_url would replace
+# any file that doesn't match the checksum).
+- name: First install
   when: not srvsurvey_installed.stat.exists
+  block:
+    - name: List the project's releases (newest first)
+      ansible.builtin.uri:
+        url: "https://api.github.com/repos/{{ srvsurvey_github_repo }}/releases?per_page=30"
+        headers:
+          Accept: application/vnd.github+json
+      register: srvsurvey_releases
+      check_mode: false
+      when: srvsurvey_version == 'latest'
+
+    - name: Pick the release
+      ansible.builtin.set_fact:
+        srvsurvey_release_tag: >-
+          {{ 'xp2-v' ~ srvsurvey_version if srvsurvey_version != 'latest' else
+             (srvsurvey_releases.json | rejectattr('draft')
+              | selectattr('tag_name', 'match', '^xp2-v')
+              | selectattr('prerelease', 'in', [true, false] if srvsurvey_allow_prereleases | bool else [false])
+              | map(attribute='tag_name') | first | default('')) }}
+
+    - name: A release must exist
+      ansible.builtin.assert:
+        that: srvsurvey_release_tag | length > 0
+        fail_msg: >-
+          No xp2-v release found in {{ srvsurvey_github_repo }}
+          {{ '' if srvsurvey_allow_prereleases | bool else '(pre-releases excluded, and every build so far is one)' }}.
+
+    - name: Read the release's index (file name, size, SHA-256)
+      ansible.builtin.uri:
+        url: "https://github.com/{{ srvsurvey_github_repo }}/releases/download/{{ srvsurvey_release_tag }}/release-index.json"
+        return_content: true
+      register: srvsurvey_release_index
+      check_mode: false
+      when: srvsurvey_appimage_sha256 | length == 0
+
+    - name: Work out the download
+      vars:
+        srvsurvey_index_appimage: >-
+          {{ (srvsurvey_release_index.content | from_json).packages
+             | selectattr('runtimeIdentifier', 'equalto', 'linux-x64-appimage') | first
+             if srvsurvey_appimage_sha256 | length == 0 else {} }}
+      ansible.builtin.set_fact:
+        srvsurvey_download_sha256: "{{ srvsurvey_appimage_sha256 if srvsurvey_appimage_sha256 | length > 0 else srvsurvey_index_appimage.sha256 }}"
+        srvsurvey_download_url: >-
+          {{ srvsurvey_appimage_url if srvsurvey_appimage_url | length > 0 else
+             'https://github.com/' ~ srvsurvey_github_repo ~ '/releases/download/' ~ srvsurvey_release_tag ~ '/'
+             ~ (srvsurvey_index_appimage.archive | default('SrvSurvey-XP-' ~ srvsurvey_release_tag[5:] ~ '-x86_64.AppImage')) }}
+
+    - name: Download the SrvSurvey AppImage (checksum from the release index)
+      ansible.builtin.get_url:
+        url: "{{ srvsurvey_download_url }}"
+        dest: "{{ srvsurvey_dir_resolved }}/SrvSurvey.AppImage"
+        checksum: "sha256:{{ srvsurvey_download_sha256 }}"
+        owner: "{{ srvsurvey_user }}"
+        group: "{{ ansible_facts.getent_passwd[srvsurvey_user][2] }}"
+        mode: "0755"
 
 - name: Menu entry
   when: srvsurvey_menu_entry | bool
@@ -75,7 +138,7 @@
           Path={{ srvsurvey_dir_resolved }}
           Type=Application
           Terminal=false
-          Categories=Game;Utility;
+          Categories=Game;
         owner: "{{ srvsurvey_user }}"
         group: "{{ ansible_facts.getent_passwd[srvsurvey_user][2] }}"
         mode: "0644"

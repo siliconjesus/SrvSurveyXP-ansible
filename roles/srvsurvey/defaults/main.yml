@@ -9,11 +9,18 @@ srvsurvey_dir: ""
 
 # Release installed on first run only. After that SrvSurvey updates itself
 # (SHA-256-checked, with a rollback copy) and this role leaves the file alone.
-# The release page lists each AppImage's sha256 digest.
-srvsurvey_version: 2.1.3.0-rc.77.42
-srvsurvey_appimage_sha256: 124f31b21aa11931beb97d036f7ca778211a05e0a0d8f8dff88c27415dddca6e
-srvsurvey_appimage_url: >-
-  https://github.com/Fenris159/SrvSurvey/releases/download/xp2-v{{ srvsurvey_version }}/SrvSurvey-XP-{{ srvsurvey_version }}-x86_64.AppImage
+#   latest:     the newest xp2-v release on GitHub (all current builds are
+#               pre-releases; the project never marks a release "Latest").
+#   2.1.3.0-…:  that exact release.
+# The checksum and file name come from the release's own release-index.json, the
+# same file SrvSurvey's updater trusts. Set srvsurvey_appimage_sha256 (and
+# srvsurvey_appimage_url) to pin them yourself instead.
+srvsurvey_version: latest
+srvsurvey_github_repo: Fenris159/SrvSurvey
+# Allow pre-releases when looking up "latest" (every SrvSurvey-XP build is one today).
+srvsurvey_allow_prereleases: true
+srvsurvey_appimage_sha256: ""
+srvsurvey_appimage_url: ""
 
 # Install the distribution libraries from the upstream guide.
 srvsurvey_install_packages: true

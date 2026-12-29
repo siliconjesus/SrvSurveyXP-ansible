@@ -1,5 +1,21 @@
 # Changelog
 
+## v1.1.0 (2026-12-29)
+
+- `srvsurvey_version` now defaults to `latest`: a first install downloads the
+  newest `xp2-v` release instead of a pinned one.
+- The AppImage SHA-256 and file name come from the release's
+  `release-index.json` (the file SrvSurvey's updater trusts), so nothing needs
+  bumping by hand. `srvsurvey_appimage_sha256` and `srvsurvey_appimage_url` still
+  pin both when set.
+- New `srvsurvey_allow_prereleases` (default `true`) and `srvsurvey_github_repo`.
+- Reruns make no network calls once the AppImage exists.
+- Package lists for Debian/Ubuntu, Arch and openSUSE from the upstream guide
+  (not yet tested), chosen by distribution, then OS family.
+- Menu entry category is just `Game` (two main categories listed it twice).
+- `tests/`: prepare, converge and verify playbooks plus `run.sh` for disposable
+  test machines.
+
 ## v1.0.1 (2026-12-29)
 
 - Fix: runs without `srvsurvey_dir` failed in argument validation

@@ -1,0 +1,15 @@
+---
+# openSUSE Leap and Tumbleweed (os_family Suse), from the upstream guide.
+srvsurvey_packages:
+  - fuse
+  - libfuse2
+  - libX11-6
+  - libXext6
+  - libICE6
+  - libSM6
+  - fontconfig
+  - xwayland
+  - libsecret-tools
+  - pipewire
+  - wireplumber
+  - xdg-desktop-portal

@@ -22,8 +22,8 @@ ansible-core 2.22. Requires ansible-core 2.15 or newer.
 **Updates are SrvSurvey's job, not this role's.** The app's own updater replaces
 the AppImage in place (checksum-verified, with a rollback copy), so the folder must
 be writable by the user and the file must keep its name. Later playbook runs see
-the AppImage is there and leave it alone; they never roll it back to the pinned
-version.
+the AppImage is there and leave it alone, without any network calls; they never
+roll it back.
 
 ## Install
 
@@ -65,14 +65,26 @@ ansible-playbook siliconjesus.srvsurveyxp.install -K -e srvsurvey_user=youruser
 | `srvsurvey_user` | (required) | User who runs SrvSurvey and Elite Dangerous |
 | `srvsurvey_home` | looked up | That user's home folder |
 | `srvsurvey_dir` | `~/Applications/SrvSurvey` | Install folder; must be writable by the user |
-| `srvsurvey_version` | `2.1.3.0-rc.77.42` | Release downloaded on first install |
-| `srvsurvey_appimage_sha256` | that release's digest | SHA-256 of the AppImage (listed on the release page) |
-| `srvsurvey_appimage_url` | built from the version | Download URL |
+| `srvsurvey_version` | `latest` | Release downloaded on first install: `latest` or a version such as `2.1.3.0-rc.77.42` |
+| `srvsurvey_allow_prereleases` | `true` | Let `latest` pick pre-releases (every SrvSurvey-XP build so far is one) |
+| `srvsurvey_github_repo` | `Fenris159/SrvSurvey` | Where releases come from |
+| `srvsurvey_appimage_sha256` | from the release index | Pin the AppImage SHA-256 yourself |
+| `srvsurvey_appimage_url` | from the release index | Pin the download URL yourself |
 | `srvsurvey_install_packages` | `true` | Install the distribution libraries |
 | `srvsurvey_menu_entry` | `true` | Add the desktop menu entry |
 
-To start a fresh install on a newer release, set `srvsurvey_version` and
-`srvsurvey_appimage_sha256` together.
+**Where the checksum comes from.** Each SrvSurvey-XP release publishes a
+`release-index.json` listing every package with its size and SHA-256; it is the
+same file the app's own updater checks against. On a first install the role
+finds the newest `xp2-v` release (or the one in `srvsurvey_version`), reads that
+index, and downloads the `linux-x64-appimage` package with its checksum verified.
+This guards against a corrupted or truncated download. It doesn't protect against
+a compromised release, since the index and the AppImage come from the same place.
+For that, pin both `srvsurvey_appimage_sha256` and `srvsurvey_appimage_url` to a
+release you have checked.
+
+The lookups use the GitHub API without a token (60 requests an hour per address),
+and only happen on a first install.
 
 ## After installing
 
@@ -89,9 +101,28 @@ See the upstream guide for Gamescope, Steam Deck and troubleshooting.
 
 ## Supported platforms
 
-Fedora (x86_64) only for now: the role stops with a clear error elsewhere. Other
-distributions need a `roles/srvsurvey/vars/<Distribution>.yml` package list;
-the upstream guide lists the packages for Debian/Ubuntu, Arch and openSUSE.
+x86_64 only.
+
+| Distribution | Package list | Tested |
+|---|---|---|
+| Fedora | `vars/Fedora.yml` | Fedora 45 |
+| Debian, Ubuntu | `vars/Debian.yml` (`libfuse2t64` on Ubuntu 24.04+ and Debian 13+) | not yet |
+| Arch, Manjaro, CachyOS | `vars/Archlinux.yml` | not yet |
+| openSUSE Leap, Tumbleweed | `vars/Suse.yml` | not yet |
+
+The untested lists come straight from the upstream install guide. Other
+distributions fail with a missing vars file; add `vars/<Distribution>.yml` or
+`vars/<os_family>.yml`, or set `srvsurvey_install_packages: false` and install
+the libraries yourself.
+
+## Testing
+
+`tests/` holds a test suite for disposable machines: `tests/run.sh inventory.yml`
+builds the collection from the working tree, updates each machine and adds a
+`srvtest` user (`prepare.yml`), installs twice (the second run must change
+nothing), then checks the install (`verify.yml`): FUSE 2, `secret-tool`, `ldd` on
+every binary in the unpacked AppImage, and a 60-second headless launch under Xvfb.
+See `tests/inventory.example.yml`.
 
 ## License
 
