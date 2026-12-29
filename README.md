@@ -33,7 +33,7 @@ roll it back.
 collections:
   - name: https://github.com/siliconjesus/SrvSurveyXP-ansible.git
     type: git
-    version: v1.0.1
+    version: v1.2.0
 ```
 
 ```bash
