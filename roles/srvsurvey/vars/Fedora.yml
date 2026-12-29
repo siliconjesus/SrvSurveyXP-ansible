@@ -6,6 +6,7 @@
 # game capture on Wayland.
 srvsurvey_packages:
   - fuse-libs
+  - libicu          # .NET globalization; SrvSurvey won't start without it
   - libX11
   - libXext
   - libICE

@@ -26,7 +26,7 @@
       failed_when: false
 
     - name: FUSE 2 library (AppImage runtime)
-      ansible.builtin.shell: set -o pipefail; /sbin/ldconfig -p | grep -F 'libfuse.so.2'
+      ansible.builtin.shell: set -o pipefail; PATH=$PATH:/sbin:/usr/sbin ldconfig -p | grep -F 'libfuse.so.2'
       args:
         executable: /bin/bash
       register: srvsurvey_test_fuse
@@ -135,7 +135,8 @@
         that: srvsurvey_test_failures | length == 0
         success_msg: >-
           {{ ansible_facts.distribution }} {{ ansible_facts.distribution_version }}: all checks passed
-          (AppImage sha256 {{ srvsurvey_test_appimage.stat.checksum[:12] }}…, launch stayed up {{ srvsurvey_test_launch_seconds }} s)
+          (AppImage sha256 {{ srvsurvey_test_appimage.stat.checksum | default('none') | truncate(12, true, '') }}…,
+          launch stayed up {{ srvsurvey_test_launch_seconds }} s)
         fail_msg: >-
           {{ ansible_facts.distribution }} {{ ansible_facts.distribution_version }} FAILED: {{ srvsurvey_test_failures | join('; ') }}.
           Fallback launch without FUSE: {{ (srvsurvey_test_launch2.stdout_lines | default(['not tried'])) | first }}.

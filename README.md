@@ -103,14 +103,24 @@ See the upstream guide for Gamescope, Steam Deck and troubleshooting.
 
 x86_64 only.
 
-| Distribution | Package list | Tested |
+| Distribution | Package list | Tested (2026-12-29) |
 |---|---|---|
 | Fedora | `vars/Fedora.yml` | Fedora 45 |
-| Debian, Ubuntu | `vars/Debian.yml` (`libfuse2t64` on Ubuntu 24.04+ and Debian 13+) | not yet |
-| Arch, Manjaro, CachyOS | `vars/Archlinux.yml` | not yet |
-| openSUSE Leap, Tumbleweed | `vars/Suse.yml` | not yet |
+| Debian, Ubuntu | `vars/Debian.yml` (`libfuse2t64` on Ubuntu 24.04+ and Debian 13+) | Ubuntu 26.04, Ubuntu 24.04, Debian 13 |
+| Arch, Manjaro, CachyOS | `vars/Archlinux.yml` | Arch (cloud image) |
+| openSUSE Leap, Tumbleweed | `vars/Suse.yml` | Leap 16.0, Tumbleweed |
 
-The untested lists come straight from the upstream install guide. Other
+"Tested" means a fresh cloud image, fully updated, passed `tests/` (below): the
+install, an unchanged second run, every library the AppImage's binaries load,
+and a 60-second headless launch.
+
+**ICU.** SrvSurvey-XP is a .NET app and exits at start without the ICU library
+("Couldn't find a valid ICU package"). The upstream guide doesn't list it, and
+minimal Debian and openSUSE installs lack it, so the role installs it too:
+`libicu` (Fedora), `icu` (Arch), and on Debian/Ubuntu and openSUSE the newest
+versioned `libicuNN` the distribution offers.
+
+The package lists come from the upstream install guide, plus ICU. Other
 distributions fail with a missing vars file; add `vars/<Distribution>.yml` or
 `vars/<os_family>.yml`, or set `srvsurvey_install_packages: false` and install
 the libraries yourself.

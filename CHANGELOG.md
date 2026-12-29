@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.2.0 (2026-12-29)
+
+- Tested on fresh Fedora 45, Ubuntu 26.04 and 24.04, Debian 13, Arch, openSUSE
+  Tumbleweed and Leap 16.0 cloud images: install, unchanged rerun, `ldd` on every
+  binary in the AppImage, and a headless launch all pass.
+- Fix: installs ICU, without which SrvSurvey-XP (.NET) exits at start on
+  Debian and openSUSE: `libicu` (Fedora), `icu` (Arch), the newest versioned
+  `libicuNN` on Debian/Ubuntu and openSUSE.
+- `tests/verify.yml` reports a missing AppImage instead of failing on it.
+
 ## v1.1.0 (2026-12-29)
 
 - `srvsurvey_version` now defaults to `latest`: a first install downloads the

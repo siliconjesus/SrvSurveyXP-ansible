@@ -24,9 +24,28 @@
     - srvsurvey_install_packages | bool
     - ansible_facts.os_family == 'Debian'
 
+# .NET needs ICU or SrvSurvey exits at start ("Couldn't find a valid ICU package").
+# Debian/Ubuntu and openSUSE version the package name (libicu76, libicu76_1), so
+# pick the newest one the distribution offers.
+- name: Find the ICU runtime package (versioned name)
+  ansible.builtin.shell: |
+    set -o pipefail
+    case "{{ ansible_facts.os_family }}" in
+      Debian) apt-cache pkgnames libicu | grep -E '^libicu[0-9]+(t64)?$' ;;
+      Suse)   zypper -n -q search 'libicu*' | awk -F'|' '{gsub(/ /,"",$2); print $2}' | grep -E '^libicu[0-9]+(_[0-9]+)?$' ;;
+    esac | sort -V | tail -n 1
+  args:
+    executable: /bin/bash
+  register: srvsurvey_icu
+  changed_when: false
+  failed_when: srvsurvey_icu.rc != 0 or srvsurvey_icu.stdout | length == 0
+  when:
+    - srvsurvey_install_packages | bool
+    - ansible_facts.os_family in ['Debian', 'Suse']
+
 - name: Install SrvSurvey's libraries
   ansible.builtin.package:
-    name: "{{ srvsurvey_packages }}"
+    name: "{{ srvsurvey_packages + ([srvsurvey_icu.stdout] if srvsurvey_icu.stdout | default('') | length > 0 else []) }}"
     state: present
   when: srvsurvey_install_packages | bool
 

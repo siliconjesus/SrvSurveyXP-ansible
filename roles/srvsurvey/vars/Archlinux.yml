@@ -2,6 +2,7 @@
 # Arch Linux and derivatives such as Manjaro and CachyOS, from the upstream guide.
 srvsurvey_packages:
   - fuse2
+  - icu             # .NET globalization; SrvSurvey won't start without it
   - libx11
   - libxext
   - libice
